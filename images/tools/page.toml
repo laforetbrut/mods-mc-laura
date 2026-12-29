@@ -25,6 +25,7 @@ file = "hero.jpg"
 alt.en = "My Girlfriend Laura: Laura holding a pink heart between two cherry trees"
 
 [links]
+author = { url = "https://vyrriox.arcadia-eop.com/", label = "Author", message = "vyrriox", icon = "smile" }
 discord = "https://discord.gg/xjF8Rtzyd4"
 website = { url = "https://arcadia-echoes-of-power.fr/", label = "Arcadia" }
 source = "https://github.com/laforetbrut/mods-mc-laura"

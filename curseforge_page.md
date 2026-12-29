@@ -1,6 +1,6 @@
 <div align="center" style="text-align:center">
 <p><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/hero.jpg" alt="My Girlfriend Laura: Laura holding a pink heart between two cherry trees" width="800"></p>
-<p><a href="https://discord.gg/xjF8Rtzyd4"><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/tag-discord.png" alt="Discord: Join" width="104"></a> <a href="https://github.com/laforetbrut/mods-mc-laura"><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/tag-source.png" alt="Source: GitHub" width="99"></a></p>
+<p><a href="https://vyrriox.arcadia-eop.com/"><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/tag-author.png" alt="Author: vyrriox" width="177"></a> <a href="https://discord.gg/xjF8Rtzyd4"><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/tag-discord.png" alt="Discord: Join" width="104"></a> <a href="https://github.com/laforetbrut/mods-mc-laura"><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/tag-source.png" alt="Source: GitHub" width="99"></a></p>
 <p><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/tag-minecraft.png" alt="Minecraft: 1.20.1 | 1.21.1 | 26.1.2" width="303"> <img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/tag-loaders.png" alt="Loaders: NeoForge | Forge | Fabric" width="266"></p>
 </div>
 
