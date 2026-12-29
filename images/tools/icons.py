@@ -429,6 +429,9 @@ def sheet(theme, path, scale=3):
 
 
 if __name__ == "__main__":
+    if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
+        print(__doc__)
+        sys.exit(0)
     if len(sys.argv) >= 4 and sys.argv[1] == "sheet":
         sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
         from theme import Theme

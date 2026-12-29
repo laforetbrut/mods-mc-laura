@@ -1,3 +1,4 @@
+# Generated from shared/fx.py by tools/sync_shared.py. Edit that file, then run the script.
 """Motion design passes with EffectCraft, the After Effects style app of the ArtCraft suite.
 
 The scenes of kit.py build the frames of a banner; these passes make them look finished before
@@ -25,6 +26,10 @@ pays for each of them; keep particles under about 20 and look at the size `kit.f
 
 Author: vyrriox
 """
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # siblings, from any folder
+
 import os
 import shutil
 import tempfile
@@ -199,10 +204,11 @@ def look(theme, border=True, **options):
 
 
 def branded_hero(theme, plate, logo, tagline=None, size=(800, 300), length=68, fps=FPS, font="Inter",
-                 font_style="SemiBold", particles=14, darken=55, particle_type="faded"):
+                 font_style="SemiBold", particles=14, darken=55, particle_type="faded", tagline_color=None):
     """The top banner built in EffectCraft: the plate (a still of the game or a backdrop) darkened
     and graded, the brand logo (a PNG of Branding/logo/png, its reverse version for a dark plate)
-    with a glow and a light sweep, the tagline in a real font, and particles. Returns the frames;
+    with a glow and a light sweep, the tagline in a real font (in `tagline_color`, a hex value, or the
+    light accent of the theme), and particles. Returns the frames;
     give them to kit.frame_border and kit.finish."""
     w, h = size
     if _skip("branded hero"):
@@ -223,7 +229,7 @@ def branded_hero(theme, plate, logo, tagline=None, size=(800, 300), length=68, f
         logo_y = h * (0.42 if tagline else 0.5)
         tag_jsx = ""
         if tagline:
-            color = _rgb01(theme.accent_light if hasattr(theme, "accent_light") else (230, 230, 230))
+            color = _rgb01(tagline_color or (theme.accent_light if hasattr(theme, "accent_light") else (230, 230, 230)))
             tag_jsx = (f"var t = comp.layers.addText({json_str(tagline)});\n"
                        "var td = t.property('ADBE Text Properties').property('ADBE Text Document'); var doc = td.value;\n"
                        f"doc.font = {json_str(font + '-' + font_style)}; doc.fontSize = {max(14, h // 16)}; doc.tracking = 180;\n"

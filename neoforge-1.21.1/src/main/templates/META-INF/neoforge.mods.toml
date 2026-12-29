@@ -9,6 +9,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 displayURL="https://github.com/laforetbrut/mods-mc-laura"
 logoFile="lauramod_logo.png"
+logoBlur=false
 authors="${mod_authors}"
 credits="Created by vyrriox"
 description='''${mod_description}'''

@@ -1,0 +1,38 @@
+# The Arcadia block, offered at the bottom of every page of the team: the WabbaNode hosting partner
+# and the Arcadia V2 server. A page takes it with `[page] presets = ["arcadia"]`; build_page.py adds
+# these blocks after the page's own [[partner]] and [[extra]] blocks.
+#
+# {mod} in a text becomes [mod].name. An image written images:<path> is read from the root of the
+# images host (the part of images_base before mods/, or [page] images_root), so the block follows
+# the page when the host changes. To change one field on a page, give a block the same `id` there
+# and set only that field, for example:
+#   [[extra]]
+#   id = "arcadia-server"
+#   text.en = "The panel was built for Arcadia V2: Echoes of Power."
+#
+# Author: vyrriox
+
+[[partner]]
+id = "wabbanode"
+shared = true
+title.en = "Official Hosting Partner"
+title.fr = "Hébergeur Partenaire Officiel"
+text.en = "Host your modded server with WabbaNode."
+text.fr = "Hébergez votre serveur moddé chez WabbaNode."
+image = "https://arcadia-echoes-of-power.fr/storage/curseforge/bannerwab.png"
+alt.en = "WabbaNode"
+alt.fr = "WabbaNode"
+url = "https://wabbanode.com/partner/vyrriox"
+
+[[extra]]
+id = "arcadia-server"
+shared = true
+title.en = "See It On A Server"
+title.fr = "Voyez-Le Sur Un Serveur"
+text.en = "{mod} runs on Arcadia V2: Echoes of Power."
+text.fr = "{mod} tourne sur Arcadia V2 : Echoes of Power."
+image = "images:shared/arcadia-v2/server.gif"
+alt.en = "Arcadia V2: Echoes of Power"
+alt.fr = "Arcadia V2 : Echoes of Power"
+url = "https://www.curseforge.com/minecraft/modpacks/arcadia-echoes-of-power-v2"
+badge = { label = { en = "Play now", fr = "Jouer" }, message = "Modpack", icon = "play" }

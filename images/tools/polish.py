@@ -9,6 +9,10 @@ When an app is missing or CRAFT=off, the pictures are written as before, without
 
 Author: vyrriox
 """
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # siblings, from any folder
+
 import os
 import shutil
 import sys
@@ -105,6 +109,9 @@ def _batch(images, actions, what):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
+        print(__doc__)
+        return 0
     if len(sys.argv) < 2 or sys.argv[1] != "check":
         print(__doc__)
         return 1
@@ -113,7 +120,11 @@ def main():
     sweep = " + light sweep (EffectCraft)" if craft.available("effectcraft") else ""
     print("titles, labels, divider: " + ("vector (VectorCraft)" if vec else "pixel art") + sweep)
     print("badges: " + ("vector (VectorCraft)" if vec else "pixel art" + (" + bevel and sheen (PhotoCraft)" if craft.available("photocraft") else "")))
-    print("feature icons: " + ("vector tiles (VectorCraft)" if vec else "pixel art" + (" + one pixel bevel (PhotoCraft)" if craft.available("photocraft") else "")))
+    tiles = {"vectorcraft": "vector tiles (VectorCraft)", "chromium": "vector tiles (headless Chromium)"}.get(vector.engine())
+    if not vector.tiles_available():
+        tiles = None
+    print("feature icons: " + (tiles or "none in the tile style: export_icons.py stops, --pixel or icon_style = \"plain\" draws pixel art"
+                               + (" + one pixel bevel (PhotoCraft)" if craft.available("photocraft") else "")))
     print("banners: " + ("finishing and branded hero available (EffectCraft)" if craft.available("effectcraft") else "as drawn"))
     print("(title_style = \"pixel\" and icon_style = \"plain\" in [page] keep the pixel look)")
     return 0

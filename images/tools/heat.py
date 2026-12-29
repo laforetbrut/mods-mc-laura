@@ -19,6 +19,9 @@ from PIL import Image, ImageSequence
 
 
 def main():
+    if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
+        print(__doc__)
+        return 0
     if len(sys.argv) < 3:
         print(__doc__)
         return 1

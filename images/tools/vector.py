@@ -1,6 +1,6 @@
 """Badges and small icons drawn in vector and rendered by VectorCraft: smooth shapes, gradients, a
 gloss, real type, and the Tabler icon set (assets/tabler, MIT license), rendered at twice their
-shown size so they stay sharp on high density screens (the page shows them at half width).
+shown size. The page shows an icon at half its width; titles.py brings a badge back to its shown size.
 
     python vector.py sheet theme.json out.png      # every icon of the set, as tiles, to choose from
 
@@ -11,12 +11,18 @@ feature_icon()  the icon next to a feature name: a rounded tile in the theme's g
                 pictogram, or with the mod's own texture on it (texture_tile), so every icon of the
                 page belongs to one family.
 
-Falls back to the pixel drawing of kit.py when VectorCraft is missing or CRAFT=off.
+Falls back to the pixel drawing of kit.py when VectorCraft is missing or CRAFT=off. The feature
+icons (tiles, no type on them) and the badges have one more renderer before that: headless Chrome,
+Edge or Chromium (`svg_to_png`, `tiles_available`, `badges_available`), which draws the same SVG
+within about 1/255 of VectorCraft, so a box without the ArtCraft suite (Debian) still makes the
+tile family and the badges. The badges need Inter: the system's, else the static files of
+assets/fonts (Inter 4.1, SIL OFL), which Chromium loads by @font-face and PIL measures.
 
 Author: vyrriox
 """
 import glob
 import os
+import pathlib
 import re
 import sys
 import tempfile
@@ -30,6 +36,8 @@ import craft  # noqa: E402
 from theme import to_hex  # noqa: E402
 
 SCALE = 2                       # rendered at twice the size it is shown
+FONTS = next((p for p in (os.path.join(HERE, "fonts"), os.path.join(os.path.dirname(HERE), "assets", "fonts"))
+              if os.path.isdir(p)), None)
 TABLER = next((p for p in (os.path.join(HERE, "tabler"), os.path.join(os.path.dirname(HERE), "assets", "tabler"))
                if os.path.isdir(p)), None)
 
@@ -56,10 +64,60 @@ FILLED = {"heart", "star", "bolt", "flame", "droplet", "diamond", "shield", "gif
           "help-circle", "flag", "puzzle", "moon", "sun", "lock", "bug", "flask", "home", "message-circle"}
 
 _fonts = {}
+FONT_WEIGHTS = {"SemiBold": 600, "Bold": 700, "ExtraBold": 800}
 
 
 def available():
+    """VectorCraft is there: badges, titles and icons are drawn in vector, with real type."""
     return TABLER is not None and craft.available("vectorcraft")
+
+
+def engine():
+    """What renders an SVG here: "vectorcraft", "chromium" (headless Chrome, Edge or Chromium) or None."""
+    if craft.available("vectorcraft"):
+        return "vectorcraft"
+    if os.environ.get("CRAFT", "on").lower() not in ("off", "0", "no") and craft.browser():
+        return "chromium"
+    return None
+
+
+def tiles_available():
+    """The feature icon tiles can be drawn: they carry no type, so headless Chromium renders them too."""
+    return TABLER is not None and engine() is not None
+
+
+def badges_available():
+    """The badges can be drawn in vector: VectorCraft, or Chromium plus a static Inter to measure and draw with."""
+    if TABLER is None:
+        return False
+    if craft.available("vectorcraft"):
+        return True
+    return engine() == "chromium" and all(font_file("Inter", s)[0] for s in ("SemiBold", "Bold"))
+
+
+def _font_faces(svg):
+    """@font-face rules for the font files this SVG's text uses, so Chromium draws with the very file
+    that measured the badge, installed or not."""
+    rules = []
+    for (family, style), (path, fam) in _fonts.items():
+        weight = FONT_WEIGHTS.get(style)
+        if path and weight and f'font-family="{fam}"' in svg and f'font-weight="{weight}"' in svg:
+            rules.append('@font-face{font-family:"%s";font-weight:%d;src:url("%s")}' % (fam, weight, pathlib.Path(path).as_uri()))
+    return "".join(rules)
+
+
+def chromium_convert(src, out, scale=1.0):
+    """Renders an SVG file to a transparent PNG with headless Chromium, with the font files its text was measured with."""
+    with open(src, encoding="utf-8", errors="replace") as handle:
+        faces = _font_faces(handle.read())
+    return craft.chromium_convert(src, out, scale, faces)
+
+
+def svg_to_png(src, out, scale=1.0):
+    """Renders an SVG file with VectorCraft, or with headless Chromium when the suite is missing."""
+    if engine() == "vectorcraft":
+        return craft.vc_convert(src, out, scale=scale)
+    return chromium_convert(src, out, scale=scale)
 
 
 def font_file(family="Inter", style="SemiBold"):
@@ -69,7 +127,8 @@ def font_file(family="Inter", style="SemiBold"):
         return _fonts[key]
     dirs = [os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"),
             os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts"),
-            os.path.expanduser("~/Library/Fonts"), "/Library/Fonts", "/usr/share/fonts", os.path.expanduser("~/.fonts")]
+            os.path.expanduser("~/Library/Fonts"), "/Library/Fonts", "/usr/share/fonts", os.path.expanduser("~/.fonts"),
+            os.path.expanduser("~/.local/share/fonts")]
     found = None
     for d in dirs:
         for path in glob.glob(os.path.join(d, "**", "*.[ot]tf"), recursive=True):
@@ -83,6 +142,12 @@ def font_file(family="Inter", style="SemiBold"):
                     break
         if found:
             break
+    if not found and FONTS and not craft.available("vectorcraft"):
+        # Not installed: the static files shipped with the skill. Only when VectorCraft is absent, since
+        # it draws with installed fonts and would not find these.
+        path = os.path.join(FONTS, f"{family}-{style}.ttf")
+        if os.path.exists(path):
+            found = (path, family)
     if not found:
         fallback = os.path.join(dirs[0], "seguisb.ttf")
         found = (fallback, "Segoe UI") if os.path.exists(fallback) else (None, family)
@@ -132,13 +197,13 @@ def _hex(color):
 
 
 def _render(svg, width_px):
-    tmp = tempfile.mkdtemp(prefix="pagevec_")
-    src, out = os.path.join(tmp, "v.svg"), os.path.join(tmp, "v.png")
-    with open(src, "w", encoding="utf-8") as handle:
-        handle.write(svg)
-    w = float(re.search(r'width="([\d.]+)"', svg).group(1))
-    craft.vc_convert(src, out, scale=width_px / w)
-    img = Image.open(out).convert("RGBA")
+    with tempfile.TemporaryDirectory(prefix="pagevec_") as tmp:
+        src, out = os.path.join(tmp, "v.svg"), os.path.join(tmp, "v.png")
+        with open(src, "w", encoding="utf-8") as handle:
+            handle.write(svg)
+        w = float(re.search(r'width="([\d.]+)"', svg).group(1))
+        svg_to_png(src, out, scale=width_px / w)
+        img = Image.open(out).convert("RGBA")
     img.info["dpi"] = (72 * SCALE, 72 * SCALE)
     return img
 
@@ -400,6 +465,9 @@ def sheet(theme, out):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
+        print(__doc__)
+        return 0
     if len(sys.argv) == 4 and sys.argv[1] == "sheet":
         from theme import Theme
         sheet(Theme.load(sys.argv[2]), sys.argv[3])
