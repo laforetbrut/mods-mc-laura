@@ -12,7 +12,7 @@
 <div align="center" style="text-align:center">
 <h3><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/title-meet.png" alt="Meet Her" width="800"></h3>
 <p><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/meet.gif" alt="A player types I feel lonely in chat and Laura appears among hearts and sparkles" width="800"></p>
-<p><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/icons/orders.png" alt="" width="32"> <span style="color:#ff86bb;font-size:18px"><strong>Call her:</strong></span> say "I feel lonely", run <code>/laura&nbsp;summon</code> or use a Laura's Heart.</p>
+<p><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/icons/orders.png" alt="" width="32"> <span style="color:#ff86bb;font-size:18px"><strong>Call her:</strong></span> say "I feel lonely", run <code>/laura summon</code> or use a Laura's Heart.</p>
 <p><img src="https://team-arcadia.github.io/images/mods/lauramod/curseforge/icons/refresh.png" alt="" width="32"> <span style="color:#ff86bb;font-size:18px"><strong>She stays:</strong></span> never despawns; a flower on her grave brings her back with her items.</p>
 </div>
 

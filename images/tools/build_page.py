@@ -94,12 +94,12 @@ def words(text):
 
 
 def polish(text, lang):
-    """What a careful typesetter does and nobody wants to type: a bare & becomes an entity, a command
-    in <code> stays on one line, and French punctuation keeps its space without ever starting a line."""
+    """What a careful typesetter does and nobody wants to type: a bare & becomes an entity, and French
+    punctuation keeps its space without ever starting a line. Never inside <code>, where CurseForge shows
+    an entity as it is written."""
     text = re.sub(r"&(?!#?\w+;)", "&amp;", text)
-    text = re.sub(r"<code>(.*?)</code>", lambda m: "<code>" + m.group(1).replace(" ", "&nbsp;") + "</code>", text, flags=re.S)
     if lang == "fr":
-        parts = re.split(r"(<[^>]+>)", text)
+        parts = re.split(r"(<code>.*?</code>|<[^>]+>)", text, flags=re.S)
         for k in range(0, len(parts), 2):               # the text between the tags
             parts[k] = re.sub(r" (?=[:;!?»%])", "&nbsp;", parts[k]).replace("« ", "«&nbsp;")
         text = "".join(parts)

@@ -363,6 +363,10 @@ def check(page, images=None, online=False, private=None):
         warnings.append(f"{len(bare)} headings are plain text ('{sample}'...): CurseForge shows them small and grey; "
                         "use a title image, or a span with a font-size")
 
+    coded = [c for c in re.findall(r"<code>(.*?)</code>", page, re.S) if re.search(r"&#?\w+;", c)]
+    if coded:
+        errors.append(f"{len(coded)} <code> with an entity ({coded[0][:40]}): CurseForge shows it as written (/ap&nbsp;list); "
+                      "use plain spaces, and words instead of < and >")
     if re.search(r"<a [^>]*>\s+<img|<img[^>]*>\s+</a>", page):
         warnings.append("white space between <a> and <img>: CurseForge underlines it as link text; write <a ...><img ...></a> on one line")
     if re.search(r'href="\s*"', page):
