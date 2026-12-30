@@ -72,6 +72,7 @@ DONATION_HOSTS = {
     "opencollective.com": ("Donate", "Open Collective", "7FADF2", "opencollective"),
     "github.com": ("Sponsor", "GitHub", "EA4AAA", "githubsponsors"),
 }
+BOTTOM_LINKS = ("donate", "partners", "website")       # the moderation policies of CurseForge want them after the description
 # Icon of a badge drawn in the theme, by kind of link or fact (names of the built-in set).
 BADGE_ICONS = {"discord": "chat", "website": "globe", "source": "book", "wiki": "book", "docs": "book", "issues": "warning",
                "support": "question", "modrinth": "download", "curseforge": "download", "youtube": "play", "partners": "users",
@@ -93,12 +94,12 @@ def words(text):
 
 
 def polish(text, lang):
-    """What a careful typesetter does and nobody wants to type: a bare & becomes an entity, a command
-    in <code> stays on one line, and French punctuation keeps its space without ever starting a line."""
+    """What a careful typesetter does and nobody wants to type: a bare & becomes an entity, and French
+    punctuation keeps its space without ever starting a line. Never inside <code>, where CurseForge shows
+    an entity as it is written."""
     text = re.sub(r"&(?!#?\w+;)", "&amp;", text)
-    text = re.sub(r"<code>(.*?)</code>", lambda m: "<code>" + m.group(1).replace(" ", "&nbsp;") + "</code>", text, flags=re.S)
     if lang == "fr":
-        parts = re.split(r"(<[^>]+>)", text)
+        parts = re.split(r"(<code>.*?</code>|<[^>]+>)", text, flags=re.S)
         for k in range(0, len(parts), 2):               # the text between the tags
             parts[k] = re.sub(r" (?=[:;!?»%])", "&nbsp;", parts[k]).replace("« ", "«&nbsp;")
         text = "".join(parts)
@@ -128,8 +129,15 @@ class Page:
             raise SpecError(f"{os.path.basename(self.path)} is not valid TOML: {e}. A text with both quotes and apostrophes goes "
                             "between three single quotes: '''...'''") from None
         page = self.spec.get("page", {})
+        self.merge_presets(page.get("presets", []))
+        self.mod_name = self.spec.get("mod", {}).get("name", "")
         self.languages = page.get("languages", ["en"])
+        self.painted = page.get("title_style") == "painted"             # titles and divider made elsewhere, as still pictures
+        self.kind = "png" if self.painted else "gif"
         self.base = page.get("images_base", "").rstrip("/") + "/"
+        # The root of the images host, for pictures shared by every mod (images:shared/...).
+        root = page.get("images_root") or (self.base[:self.base.index("/mods/") + 1] if "/mods/" in self.base else self.base)
+        self.images_root = root.rstrip("/") + "/"
         theme_path = os.path.join(self.dir, page.get("theme", "theme.json"))
         if not os.path.exists(theme_path):
             raise SpecError(f"the theme {theme_path} does not exist: make it from the mod's own art with theme.py extract, "
@@ -139,17 +147,48 @@ class Page:
         self.light = to_hex(self.theme.page_light)
         self.out = os.path.normpath(os.path.join(self.dir, page.get("out", "curseforge_page.md")))
         self.images_dir = os.path.normpath(os.path.join(self.dir, page.get("images_dir", "..")))
+        self.before = ""                                      # the page this one replaces
+        if os.path.exists(self.out):
+            with open(self.out, encoding="utf-8") as handle:
+                self.before = handle.read()
         self.repeat_banners = bool(page.get("repeat_banners", False))
         self.roomy = bool(page.get("roomy", False))           # a blank line after every section: more air, a taller page
         self.badge_style = self.spec.get("badges", {}).get("style", "pixel")
-        if self.badge_style not in ("pixel", "shields"):
-            raise SpecError(f"badges.style: '{self.badge_style}' is not a style (pixel, shields)")
+        if self.badge_style not in ("pixel", "shields", "painted"):
+            raise SpecError(f"badges.style: '{self.badge_style}' is not a style (pixel, shields, painted)")
         self.badge_files = {}
         self.badge_rows = {}
         self.warnings = []
         self.count = {lang: 0 for lang in self.languages}
         self.blocks = {lang: {} for lang in self.languages}          # words by part of the page, to say where to cut
         self.part = "header"
+
+    # ------------------------------------------------------------ presets
+
+    def merge_presets(self, names):
+        """Adds the [[partner]] and [[extra]] blocks of each preset after the page's own ones, so a
+        preset sits at the bottom. A page block with the same `id` as a preset block replaces the
+        fields it sets (a text, a link) and keeps the others. A page without presets is untouched."""
+        for name in names:
+            path = next((p for p in (os.path.join(self.dir, "presets", name + ".toml"), os.path.join(HERE, "presets", name + ".toml"),
+                                     os.path.join(os.path.dirname(HERE), "assets", "presets", name + ".toml")) if os.path.isfile(p)), None)
+            if not path:
+                raise SpecError(f"page.presets: no preset '{name}' (looked in presets/ beside page.toml and beside build_page.py)")
+            with open(path, "rb") as f:
+                preset = tomllib.load(f)
+            for kind in ("partner", "extra"):
+                own = self.spec.setdefault(kind, [])
+                for entry in preset.get(kind, []):
+                    mine = next((e for e in own if entry.get("id") and e.get("id") == entry["id"]), None)
+                    if mine is not None:
+                        merged = {**entry, **mine}
+                        own[own.index(mine)] = merged
+                    else:
+                        own.append(dict(entry))
+
+    def image_url(self, image):
+        """An image address; images:<path> is read from the root of the images host."""
+        return self.images_root + image[len("images:"):].lstrip("/") if image.startswith("images:") else image
 
     # ------------------------------------------------------------ helpers
 
@@ -164,10 +203,10 @@ class Page:
                 raise SpecError(f"{what}: missing")
             return ""
         if isinstance(value, str):
-            return value.strip()
+            return value.strip().replace("{mod}", self.mod_name)
         if lang not in value:
             raise SpecError(f"{what}: no text for the language '{lang}' (it has: {', '.join(value)})")
-        return value[lang].strip()
+        return value[lang].strip().replace("{mod}", self.mod_name)
 
     def t(self, value, lang, what, required=True):
         """A text shown on the page: counted in the words of its language, and typeset."""
@@ -214,7 +253,8 @@ class Page:
         text = f"{label}: {message}" if message else str(label)
         if self.badge_style == "shields":
             return self.badge(url, shield(label, message, color or to_hex(self.theme.accent_dark), logo), text)
-        name = f"badge-{file}.png"
+        # Painted ones are twice as high: another name, so that a page still online keeps its own until the new one is pasted.
+        name = f"{'tag' if self.badge_style == 'painted' else 'badge'}-{file}.png"
         shown = drawn if drawn is not None and icon else (label, message)
         self.badge_files[name] = (str(shown[0]).upper(), str(shown[1]).upper(), icon, alt)
         if row:
@@ -222,14 +262,20 @@ class Page:
         return self.badge(url, self.base + name, text, self.shown_width(name))
 
     def shown_width(self, name):
-        """Half the width of a badge drawn at twice its size (vector badges are saved at 144 dpi)."""
+        """Half the width of a badge drawn at twice its size (68 px high). The local pictures are deleted once published:
+        the page to replace then tells it."""
         path = os.path.join(self.images_dir, name)
         if not os.path.exists(path):
-            return None
+            tag = re.search(rf'<img src="[^"]*/{re.escape(name)}"[^>]*>', self.before)
+            if not tag:
+                self.warn("a badge is neither in the images folder nor on the page before this one, so its width is unknown: run "
+                          "titles.py, or fetch_published.py for a page that is online")
+            width = tag and re.search(r'width="(\d+)"', tag.group(0))
+            return int(width.group(1)) if width else None
         from PIL import Image
         with Image.open(path) as img:
-            dpi = img.info.get("dpi", (72, 72))[0]
-            return round(img.width * 72 / dpi) if dpi and round(dpi) > 72 else None
+            # Not the density of the file: published badges of 34 px say 144 dpi, and came out unreadable at half.
+            return round(img.width / 2) if img.height > 48 else None
 
     def link_badge(self, kind, value, row=None):
         url = value if isinstance(value, str) else value.get("url", "")
@@ -250,7 +296,7 @@ class Page:
     def title_file(self, section):
         title = section.get("title")
         same = isinstance(title, str) or len({title.get(lang) for lang in self.languages}) == 1
-        return (lambda lang: f"title-{section['id']}.gif") if same else (lambda lang: f"title-{section['id']}-{lang}.gif")
+        return (lambda lang: f"title-{section['id']}.{self.kind}") if same else (lambda lang: f"title-{section['id']}-{lang}.{self.kind}")
 
     # ------------------------------------------------------------ blocks
 
@@ -262,7 +308,8 @@ class Page:
             if not isinstance(alt, str):
                 alt = " / ".join(dict.fromkeys(alt[lang] for lang in self.languages if lang in alt))
             out.append(f'<p>{self.img(hero["file"], alt)}</p>')
-        links = [self.link_badge(kind, value, row="links") for kind, value in self.spec.get("links", {}).items() if value]
+        links = [self.link_badge(kind, value, row="links") for kind, value in self.spec.get("links", {}).items()
+                 if value and kind not in BOTTOM_LINKS]
         if links:
             out.append("<p>" + " ".join(links) + "</p>")
         facts = []
@@ -282,7 +329,7 @@ class Page:
         for extra in badges.get("extra", []):
             if extra.get("image"):
                 # A badge served by someone else, such as a live download count.
-                facts.append(self.badge(extra.get("url", ""), extra["image"], extra.get("alt", "")))
+                facts.append(self.badge(extra.get("url", ""), self.image_url(extra["image"]), extra.get("alt", "")))
             else:
                 facts.append(self.themed_badge(extra.get("url", ""), "extra-" + slug(extra["label"]), extra["label"], extra["message"],
                                                extra.get("icon"), True, extra.get("color"), extra.get("logo"), row="facts"))
@@ -296,7 +343,7 @@ class Page:
         intro = self.spec.get("intro", {})
         out = [OPEN]
         if len(self.languages) > 1:
-            out.append(f'<p>{self.img(f"lang-{lang}.gif", LANGUAGE_NAMES.get(lang, lang.upper()))}</p>')
+            out.append(f'<p>{self.img(f"lang-{lang}.{self.kind}", LANGUAGE_NAMES.get(lang, lang.upper()))}</p>')
         pitch = self.t(intro.get("pitch"), lang, "intro.pitch")
         if words(pitch) > MAX_PITCH_WORDS:
             self.warn(f"[{lang}] the pitch has {words(pitch)} words: say what the mod is in {MAX_PITCH_WORDS} or fewer")
@@ -449,7 +496,7 @@ class Page:
             out.append(f'<p>{self.t(entry["text"], lang, where + ".text")}</p>')
         if entry.get("image"):
             alt = self.pick(entry.get("alt", entry.get("title", "")), lang, where + ".alt", required=False)
-            tag = f'<img src="{entry["image"]}" alt="{html.escape(re.sub("<[^>]+>", "", alt), quote=True)}" width="{entry.get("width", 800)}">'
+            tag = f'<img src="{self.image_url(entry["image"])}" alt="{html.escape(re.sub("<[^>]+>", "", alt), quote=True)}" width="{entry.get("width", 800)}">'
             out.append(f'<p><a href="{url}">{tag}</a></p>' if url else f"<p>{tag}</p>")
         if entry.get("badge"):
             b = entry["badge"]
@@ -472,7 +519,7 @@ class Page:
                 if not entry.get("shared") and entry.get("lang", lang) == lang:
                     blocks += ([BLANK] if blocks else []) + self.block(entry, lang, f"{kind} {k + 1}")
         if blocks:
-            out += [f'<p>{self.img("divider.gif", "")}</p>'] + blocks
+            out += [f'<p>{self.img(f"divider.{self.kind}", "")}</p>'] + blocks
         return [OPEN] + out + [CLOSE, ""] if out else []
 
     def shared_blocks(self):
@@ -500,7 +547,7 @@ class Page:
         self.part = "footer"
         footer = self.spec.get("footer", {})
         page = self.spec.get("page", {})
-        out = [OPEN, f'<p>{self.img("divider.gif", "")}</p>']
+        out = [OPEN, f'<p>{self.img(f"divider.{self.kind}", "")}</p>']
         if footer.get("title"):
             titles = [self.t(footer["title"], lang, "footer.title") for lang in self.languages]
             out.append(f'<p>{self.big(" / ".join(dict.fromkeys(titles)))}</p>')
@@ -508,10 +555,11 @@ class Page:
             lines = [self.t(footer["text"], lang, "footer.text") for lang in self.languages]
             lines = list(dict.fromkeys(lines))
             out.append("<p>" + "<br>".join([f"<strong>{lines[0]}</strong>"] + [f"<em>{line}</em>" for line in lines[1:]]) + "</p>")
-        for kind in footer.get("badges", []):
-            value = self.spec.get("links", {}).get(kind)
-            if value:
-                out.append(f"<p>{self.link_badge(kind, value)}</p>")
+        links = self.spec.get("links", {})
+        kinds = [k for k in links if k in BOTTOM_LINKS] + [k for k in footer.get("badges", []) if k not in BOTTOM_LINKS]
+        badges = [self.link_badge(kind, links[kind]) for kind in kinds if links.get(kind)]
+        if badges:
+            out.append("<p>" + " ".join(badges) + "</p>")
 
         def label(table):
             return " / ".join(dict.fromkeys(table.get(lang, table["en"]) for lang in self.languages))
@@ -573,13 +621,13 @@ class Page:
                     out.append((file, title, section.get("icon"), False))
         if len(self.languages) > 1:
             for lang in self.languages:
-                out.append((f"lang-{lang}.gif", LANGUAGE_NAMES.get(lang, lang.upper()), self.spec.get("page", {}).get("language_icon", "chat"), True))
+                out.append((f"lang-{lang}.{self.kind}", LANGUAGE_NAMES.get(lang, lang.upper()), self.spec.get("page", {}).get("language_icon", "chat"), True))
         return out
 
     def badges(self):
         """Every badge image the page needs: {file name: (label, message, icon, alternate style)}.
         Empty with the shields style, where the badges are not files of the page."""
-        if not self.badge_files and self.badge_style == "pixel":
+        if not self.badge_files and self.badge_style != "shields":
             self.build()
         return self.badge_files
 

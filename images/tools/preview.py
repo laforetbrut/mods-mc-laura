@@ -20,6 +20,10 @@ GitHub rendering: GitHub keeps `align` and drops `style`, the opposite.
 
 Author: vyrriox
 """
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # siblings, from any folder
+
 import argparse
 import os
 import pathlib
@@ -31,6 +35,7 @@ import tempfile
 from urllib.parse import quote
 
 from check_page import local_file
+from craft import browser
 
 ALLOWED = {"text-align", "color", "background-color", "font-size", "font-family", "font-weight", "font-style", "text-decoration",
            "display", "margin-left", "margin-right", "padding-left", "line-height", "width", "border"}
@@ -103,34 +108,18 @@ def document(page, images=None, strict=False, out_dir="."):
             f"<style>{CSS}</style></head><body><div class=\"project-description\">\n{body}\n</div></body></html>\n")
 
 
-def browser():
-    names = ["msedge", "microsoft-edge", "google-chrome", "chrome", "chromium", "chromium-browser"]
-    paths = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-        "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    ]
-    for name in names:
-        found = shutil.which(name)
-        if found:
-            return found
-    for path in paths:
-        if os.path.exists(path):
-            return path
-    return None
-
-
 def run(exe, profile, args, timeout=120):
-    cmd = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+    cmd = [exe, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
            f"--user-data-dir={profile}", "--virtual-time-budget=9000"] + args
     # The browser leaves files in the temporary folder: point it at the profile, which is removed afterwards.
     env = dict(os.environ, TMP=profile, TEMP=profile, TMPDIR=profile)
     os.makedirs(profile, exist_ok=True)
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
+
+
+def not_rendered(result):
+    last = (result.stderr or "").strip().splitlines()[-1:] or ["it said nothing"]
+    return SystemExit(f"error: the browser did not render the page, its height is unknown: {last[0]}")
 
 
 def page_height(exe, profile, html_path):
@@ -141,11 +130,13 @@ def page_height(exe, profile, html_path):
     with open(probe, "w", encoding="utf-8") as f:
         f.write(text)
     try:
-        out = run(exe, profile, ["--window-size=900,1200", "--dump-dom", pathlib.Path(probe).as_uri()]).stdout
+        out = run(exe, profile, ["--window-size=900,1200", "--dump-dom", pathlib.Path(probe).as_uri()])
     finally:
         os.remove(probe)
-    m = re.search(r"<title>H=(\d+)</title>", out or "")
-    return int(m.group(1)) if m else None
+    m = re.search(r"<title>H=(\d+)</title>", out.stdout or "")
+    if not m:
+        raise not_rendered(out)
+    return int(m.group(1))
 
 
 def shoot(exe, profile, html_path, out_dir, height, only=None):
@@ -161,11 +152,11 @@ def shoot(exe, profile, html_path, out_dir, height, only=None):
         tmp_png = os.path.join(out_dir, f"_chunk{n}.png")
         h = min(step + SLICE, height - offset)
         try:
-            run(exe, profile, [f"--window-size=900,{h}", f"--screenshot={tmp_png}", pathlib.Path(tmp_html).as_uri()])
+            out = run(exe, profile, [f"--window-size=900,{h}", f"--screenshot={tmp_png}", pathlib.Path(tmp_html).as_uri()])
         finally:
             os.remove(tmp_html)
         if not os.path.exists(tmp_png):
-            continue
+            raise not_rendered(out)
         img = Image.open(tmp_png).convert("RGB")
         for k, top in enumerate((0, step)):
             if k == 1 and img.height <= SLICE:
@@ -215,7 +206,7 @@ def main():
             os.remove(os.path.join(args.out, old))
     profile = tempfile.mkdtemp(prefix="cfpreview_", dir=os.environ.get("PAGE_TEMP") or None)
     try:
-        height = page_height(exe, profile, html_path) or 12000
+        height = page_height(exe, profile, html_path)
         only = {int(v) for v in args.only.split(",")} if args.only else None
         paths = shoot(exe, profile, html_path, os.path.abspath(args.out), height, only)
     finally:
