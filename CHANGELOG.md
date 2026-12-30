@@ -4,7 +4,7 @@ All notable changes to My Girlfriend Laura are documented here.
 
 ---
 
-## [Unreleased]
+## [2.1.1] - 2026-12-30
 
 ### Changed
 
