@@ -4,6 +4,18 @@ All notable changes to My Girlfriend Laura are documented here.
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **New logo**: made in Blender, shown in the mod list of the game, on the README and on the page of the mod. All the mods of the family now share the same frame.
+
+### Modifications
+
+- **Nouveau logo** : fait dans Blender, affiché dans la liste des mods du jeu, sur le README et sur la page du mod. Tous les mods de la famille partagent maintenant le même cadre.
+
+---
+
 ## [2.1.0] - 2026-11-18
 
 ### Added

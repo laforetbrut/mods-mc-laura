@@ -1,6 +1,6 @@
 # My Girlfriend Laura
 
-![My Girlfriend Laura: Laura waves under the cherry trees](https://cdn.jsdelivr.net/gh/Team-Arcadia/images@main/mods/lauramod/curseforge/hero.gif)
+<p align="center"><img src="Branding/banners/readme-header.jpg" alt="My Girlfriend Laura" width="800"></p>
 
 [![Build](https://github.com/laforetbrut/mods-mc-laura/actions/workflows/build.yml/badge.svg)](https://github.com/laforetbrut/mods-mc-laura/actions/workflows/build.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
